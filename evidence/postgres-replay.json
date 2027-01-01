@@ -1,0 +1,30 @@
+{
+  "verified": 5,
+  "results": [
+    {
+      "show": "integration-1798776968274",
+      "version": 3,
+      "phase": "Live"
+    },
+    {
+      "show": "supplied-ferryman",
+      "version": 19,
+      "phase": "Published"
+    },
+    {
+      "show": "supplied-twins",
+      "version": 19,
+      "phase": "Published"
+    },
+    {
+      "show": "verified-ferryman",
+      "version": 19,
+      "phase": "Published"
+    },
+    {
+      "show": "verified-twins",
+      "version": 19,
+      "phase": "Published"
+    }
+  ]
+}

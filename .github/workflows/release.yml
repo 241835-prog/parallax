@@ -1,22 +1,54 @@
-name: Studio
-on: [push, pull_request, workflow_dispatch]
+name: Parallax verification and release
+on:
+  push:
+    branches: [main, solution]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
   verify:
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: {node-version: 22, cache: npm}
       - run: npm ci
-      - run: npm run check
-      - run: npm run build && npm test
-      - run: node scripts/setup.cjs && docker build -t parallax:local . && docker compose up --no-build -d --wait
-      - run: BASE_URL=http://127.0.0.1:8080 node --env-file=.env scripts/rehearsal.cjs
-      - run: BASE_URL=http://127.0.0.1:8080 node --env-file=.env scripts/load.cjs
+      - run: set -o pipefail; npm run check && npm run build && npm test | tee domain-tests.txt
+      - run: npm audit --audit-level=high --json > dependency-audit.json
+      - run: docker build --pull -t parallax:local .
+      - name: Scan release image
+        uses: aquasecurity/trivy-action@a9c7b0f06e461e9d4b4d1711f154ee024b8d7ab8
+        with:
+          image-ref: parallax:local
+          format: json
+          output: container-scan.json
+          severity: HIGH,CRITICAL
+          exit-code: '1'
+      - run: node scripts/setup.cjs
+      - run: RELEASE_ID="$GITHUB_SHA" docker compose up --no-build -d --wait
+      - run: bash ops/verify-stack.sh
+      - run: npx playwright install --with-deps chromium
+      - run: BASE_URL=http://127.0.0.1:8080 node --env-file=.env node_modules/@playwright/test/cli.js test
+      - run: docker save parallax:local -o release-image.tar
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verified-image
+          path: release-image.tar
       - if: always()
-        run: docker compose down
+        uses: actions/upload-artifact@v4
+        with:
+          name: verification-evidence
+          path: |
+            domain-tests.txt
+            dependency-audit.json
+            container-scan.json
+            exports/
+            test-results/
+      - if: always()
+        run: if [ -f .env ]; then docker compose --profile restore down -v; fi
   publish:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     needs: verify
@@ -25,7 +57,9 @@ jobs:
     outputs:
       image: ${{ steps.image.outputs.ref }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: {name: verified-image}
+      - run: docker load -i release-image.tar
       - uses: docker/login-action@v3
         with:
           registry: ghcr.io
@@ -34,14 +68,54 @@ jobs:
       - id: image
         run: |
           repo="ghcr.io/${GITHUB_REPOSITORY,,}"
-          docker build -t "$repo:$GITHUB_SHA" .
+          docker tag parallax:local "$repo:$GITHUB_SHA"
           docker push "$repo:$GITHUB_SHA"
           echo "ref=$(docker inspect --format='{{index .RepoDigests 0}}' "$repo:$GITHUB_SHA")" >> "$GITHUB_OUTPUT"
-  deploy:
-    if: vars.ENABLE_RELEASE == 'yes'
+  staging:
     needs: publish
+    runs-on: ubuntu-latest
+    environment: staging
+    permissions: {contents: read, packages: read}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 22}
+      - uses: docker/login-action@v3
+        with: {registry: ghcr.io, username: "${{ github.actor }}", password: "${{ secrets.GITHUB_TOKEN }}"}
+      - run: node scripts/setup.cjs
+      - run: IMAGE="$IMAGE" RELEASE_ID="$GITHUB_SHA" docker compose up --no-build -d --wait
+        env: {IMAGE: "${{ needs.publish.outputs.image }}"}
+      - run: BASE_URL=http://127.0.0.1:8080 node --env-file=.env scripts/policy-run.cjs staging orbit 0
+      - run: |
+          curl -fsSI http://127.0.0.1:8080/health | grep -i "x-release: $GITHUB_SHA"
+      - if: always()
+        run: docker compose down -v
+  examination:
+    needs: [publish, staging]
+    runs-on: ubuntu-latest
+    environment: examination
+    permissions: {contents: read, packages: read}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 22}
+      - uses: docker/login-action@v3
+        with: {registry: ghcr.io, username: "${{ github.actor }}", password: "${{ secrets.GITHUB_TOKEN }}"}
+      - run: node scripts/setup.cjs
+      - run: IMAGE="$IMAGE" RELEASE_ID="$GITHUB_SHA" docker compose up --no-build -d --wait
+        env: {IMAGE: "${{ needs.publish.outputs.image }}"}
+      - run: BASE_URL=http://127.0.0.1:8080 node --env-file=.env scripts/policy-run.cjs examination tide 1
+      - run: printf '%s\n%s\n' "$GITHUB_SHA" "$IMAGE" > release-record.txt
+        env: {IMAGE: "${{ needs.publish.outputs.image }}"}
+      - uses: actions/upload-artifact@v4
+        with: {name: examination-release, path: "release-record.txt"}
+      - if: always()
+        run: docker compose down -v
+  permanent-lab-deploy:
+    if: vars.ENABLE_RELEASE == 'yes'
+    needs: [publish, examination]
     runs-on: [self-hosted, parallax]
-    environment: studio
+    environment: live-lab
     concurrency: parallax-release
     steps:
       - uses: actions/checkout@v4
@@ -51,3 +125,4 @@ jobs:
         env:
           IMAGE: ${{ needs.publish.outputs.image }}
           RELEASE_DIR: ${{ vars.RELEASE_DIR }}
+          RELEASE_ID: ${{ github.sha }}

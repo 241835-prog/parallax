@@ -1,0 +1,65 @@
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> parallax-studio@1.0.0 browser
+> playwright test
+
+
+Running 3 tests using 1 worker
+
+(node:154) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✘  1 tests/browser/desk.spec.cjs:12:1 › director opens, recommends, queues (30.0s)
+(node:243) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✘  2 tests/browser/desk.spec.cjs:20:1 › operator records a permitted stall and director observes (30.0s)
+(node:338) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  3 tests/browser/desk.spec.cjs:39:1 › critic pins historical journal and navigates lighting (3.1s)
+
+
+  1) tests/browser/desk.spec.cjs:12:1 › director opens, recommends, queues ─────────────────────────
+
+    Test timeout of 30000ms exceeded.
+
+    Error: locator.selectOption: Test timeout of 30000ms exceeded.
+    Call log:
+      - waiting for getByLabel('Desk', { exact: true })
+
+
+      2 | async function login(page, role, id) {
+      3 |   await page.goto("/");
+    > 4 |   await page.getByLabel("Desk", { exact: true }).selectOption(role);
+        |                                                  ^
+      5 |   await page
+      6 |     .getByLabel("Access phrase")
+      7 |     .fill(process.env[role.toUpperCase() + "_PASSWORD"] || role + "-local");
+        at login (/workspace/scratch/346d6f87fe54/work/Parallax/tests/browser/desk.spec.cjs:4:50)
+        at /workspace/scratch/346d6f87fe54/work/Parallax/tests/browser/desk.spec.cjs:13:3
+
+    Error Context: test-results/desk-director-opens-recommends-queues/error-context.md
+
+  2) tests/browser/desk.spec.cjs:20:1 › operator records a permitted stall and director observes ───
+
+    Test timeout of 30000ms exceeded.
+
+    Error: locator.selectOption: Test ended.
+    Call log:
+      - waiting for getByLabel('Desk', { exact: true })
+
+
+      2 | async function login(page, role, id) {
+      3 |   await page.goto(process.env.BASE_URL || "http://127.0.0.1:3000", {
+    > 4 |     waitUntil: "domcontentloaded",
+        |                                   ^
+      5 |   });
+      6 |   await page.getByRole("combobox", { name: "Desk" }).selectOption(role);
+      7 |   await page
+        at login (/workspace/scratch/346d6f87fe54/work/Parallax/tests/browser/desk.spec.cjs:4:50)
+        at /workspace/scratch/346d6f87fe54/work/Parallax/tests/browser/desk.spec.cjs:26:3
+
+    Error Context: test-results/desk-operator-records-a-pe-e231b-stall-and-director-observes/error-context.md
+
+  2 failed
+    tests/browser/desk.spec.cjs:12:1 › director opens, recommends, queues ──────────────────────────
+    tests/browser/desk.spec.cjs:20:1 › operator records a permitted stall and director observes ────
+  1 passed (1.2m)
