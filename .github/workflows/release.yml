@@ -18,7 +18,7 @@ jobs:
       - run: npm ci
       - run: set -o pipefail; npm run check && npm run build && npm test | tee domain-tests.txt
       - run: npm audit --audit-level=high --json > dependency-audit.json
-      - run: docker build -t parallax:local .
+      - run: docker build --pull -t parallax:local .
       - name: Scan release image
         uses: aquasecurity/trivy-action@a9c7b0f06e461e9d4b4d1711f154ee024b8d7ab8
         with:
@@ -48,7 +48,7 @@ jobs:
             exports/
             test-results/
       - if: always()
-        run: docker compose --profile restore down -v
+        run: if [ -f .env ]; then docker compose --profile restore down -v; fi
   publish:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     needs: verify
