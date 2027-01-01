@@ -69,8 +69,10 @@ jobs:
         run: |
           repo="ghcr.io/${GITHUB_REPOSITORY,,}"
           docker tag parallax:local "$repo:$GITHUB_SHA"
-          docker push "$repo:$GITHUB_SHA"
-          echo "ref=$(docker inspect --format='{{index .RepoDigests 0}}' "$repo:$GITHUB_SHA")" >> "$GITHUB_OUTPUT"
+          docker push "$repo:$GITHUB_SHA" | tee push.log
+          digest=$(grep -oE 'digest: sha256:[0-9a-f]{64}' push.log | tail -n 1 | cut -d ' ' -f 2)
+          test -n "$digest"
+          echo "ref=$repo@$digest" >> "$GITHUB_OUTPUT"
   staging:
     needs: publish
     runs-on: ubuntu-latest
