@@ -1,0 +1,17 @@
+{
+  "passed": 12,
+  "results": [
+    "anonymous forbidden",
+    "wrong role forbidden",
+    "unknown DTO field refused",
+    "concurrent identical opens replay",
+    "distinct concurrent commands conflict",
+    "pending pinned history",
+    "record and original replay",
+    "changed meaning same key refused",
+    "history independent of cached latest",
+    "version beyond latest refused",
+    "journal ordered unique",
+    "predict equals offline"
+  ]
+}

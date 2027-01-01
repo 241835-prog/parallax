@@ -16,6 +16,7 @@ import {
   UnauthorizedException,
   ValidationPipe,
   Header,
+  ServiceUnavailableException,
 } from "@nestjs/common";
 import { static as files, Request, Response, NextFunction } from "express";
 import { compare, hashSync } from "bcryptjs";
@@ -24,8 +25,43 @@ import { randomUUID, randomBytes } from "node:crypto";
 import { hostname } from "node:os";
 import { collectDefaultMetrics, register, Histogram } from "prom-client";
 import { init, db, Ledger } from "./store";
-import { Command, Login } from "./show";
-import { score, model, recommend, analyse, inspect, options } from "./stage";
+import { Command, Login, PreviewInput, ScoreInput } from "./show";
+import { Worker } from "node:worker_threads";
+import { join } from "node:path";
+import {
+  score,
+  scores,
+  model,
+  analyse,
+  preview,
+  options,
+  caretaker,
+  probability,
+  placements,
+} from "./stage";
+const instance = process.env.INSTANCE_ID || hostname();
+function work(kind: string, state?: unknown, input?: unknown) {
+  return new Promise<any>((resolve, reject) => {
+    const w = new Worker(join(__dirname, "planner-worker.js"), {
+      workerData: { kind, state, input },
+    });
+    const timeout = setTimeout(() => {
+      void w.terminate();
+      reject(
+        new ServiceUnavailableException("Calculation exceeded time budget"),
+      );
+    }, 120000);
+    w.once("message", (m) => {
+      clearTimeout(timeout);
+      void w.terminate();
+      m.error ? reject(new BadRequestException(m.error)) : resolve(m.result);
+    });
+    w.once("error", (e) => {
+      clearTimeout(timeout);
+      reject(e);
+    });
+  });
+}
 const secret = process.env.JWT_SECRET || randomBytes(48).toString("hex");
 if (
   process.env.DATABASE_URL &&
@@ -58,6 +94,11 @@ class Session {
         secret,
         { ...auth, algorithms: ["HS256"] },
       );
+      if (
+        typeof payload === "string" ||
+        !["director", "operator", "critic"].includes(String(payload.sub))
+      )
+        throw Error("Invalid subject");
       req.actor = payload.sub;
     } catch {
       throw new UnauthorizedException();
@@ -71,7 +112,7 @@ class Session {
 class Public {
   @Get("health") async health() {
     await db.query("SELECT 1");
-    return { ok: true, node: hostname() };
+    return { ok: true, node: instance };
   }
   @Get("metrics")
   @Header("Content-Type", "text/plain; version=0.0.4")
@@ -96,15 +137,17 @@ class Public {
 class ConsoleApi {
   constructor(private readonly ledger: Ledger) {}
   @Get("score") score() {
-    return { ...score, model };
+    return { ...score, model, scores };
   }
   @Get("show/:id/plan") async plan(
     @Param("id") id: string,
     @Query("at") at?: string,
   ) {
-    return recommend(
-      await this.ledger.read(id, at === undefined ? undefined : Number(at)),
+    const state = await this.ledger.read(
+      id,
+      at === undefined ? undefined : Number(at),
     );
+    return { ...(await work("plan", state)), version: state.version };
   }
   @Get("show/:id/analysis") async analysis(
     @Param("id") id: string,
@@ -114,14 +157,52 @@ class ConsoleApi {
       id,
       at === undefined ? undefined : Number(at),
     );
-    return { ...analyse(s), targets: options(s) };
+    return {
+      ...analyse(s),
+      targets: options(s),
+      placements: s.score.cues.map((c: import("./stage").Cue) => ({
+        tick: c.tick,
+        ...placements(s.score, c),
+      })),
+    };
   }
   @Post("show/:id/check") async check(
     @Param("id") id: string,
-    @Body() input: { target: number[]; stall?: number },
+    @Body() input: PreviewInput,
+    @Query("at") at?: string,
   ) {
-    const s = await this.ledger.read(id);
-    return { frame: inspect(s, input.target, input.stall) };
+    const s = await this.ledger.read(
+      id,
+      at === undefined ? undefined : Number(at),
+    );
+    return preview(s, input.target, input.stall);
+  }
+  @Post("score/analyse") scoreAnalysis(@Body() input: ScoreInput) {
+    return work("score", undefined, input.score);
+  }
+  @Post("score/concession") concession(@Body() input: ScoreInput) {
+    return work("revision", undefined, input.score);
+  }
+  @Get("caretaker") caretaker() {
+    return caretaker();
+  }
+  @Get("lighting") lighting() {
+    return JSON.parse(
+      require("node:fs").readFileSync("data/calibration.json", "utf8"),
+    );
+  }
+  @Get("lighting/predict") predict(
+    @Query("contrast") c: string,
+    @Query("focus") f: string,
+    @Query("haze") h: string,
+  ) {
+    const x = { contrast: Number(c), focus: Number(f), haze: Number(h) };
+    if (
+      [c, f, h].some((v) => v === undefined) ||
+      Object.values(x).some((v) => !Number.isFinite(v))
+    )
+      throw new BadRequestException("Invalid features");
+    return { probability: probability(x), model: model.version };
   }
   @Get("show/:id") state(@Param("id") id: string, @Query("at") at?: string) {
     return this.ledger.read(id, at === undefined ? undefined : Number(at));
@@ -132,9 +213,9 @@ class ConsoleApi {
   @Post("show/:id") command(
     @Param("id") id: string,
     @Body() c: Command,
-    @Req() req: Request & { actor: string },
+    @Req() req: Request & { actor: string; requestId: string },
   ) {
-    return this.ledger.apply(id, c, req.actor);
+    return this.ledger.apply(id, c, req.actor, req.requestId);
   }
 }
 @Module({ controllers: [Public, ConsoleApi], providers: [Session, Ledger] })
@@ -152,8 +233,10 @@ async function main() {
   app.use((req: Request, res: Response, next: NextFunction) => {
     const request = randomUUID(),
       stop = latency.startTimer();
+    (req as Request & { requestId: string }).requestId = request;
     res.setHeader("X-Request-Id", request);
-    res.setHeader("X-Node", hostname());
+    res.setHeader("X-Node", instance);
+    res.setHeader("X-Release", process.env.RELEASE_ID || "local");
     res.on("finish", () => {
       const seconds = stop({
         method: req.method,
@@ -162,7 +245,7 @@ async function main() {
       console.log(
         JSON.stringify({
           request,
-          node: hostname(),
+          node: instance,
           method: req.method,
           path: req.path,
           status: res.statusCode,
@@ -175,7 +258,7 @@ async function main() {
   app.use(files("public"));
   await app.listen(
     Number(process.env.PORT || 3000),
-    process.env.HOST || "127.0.0.1",
+    process.env.HOST || "0.0.0.0",
   );
 }
 void main();

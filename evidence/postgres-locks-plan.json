@@ -1,0 +1,124 @@
+{
+  "sameShow": {
+    "waitMs": 362.96924199999995,
+    "code": "55P03"
+  },
+  "unrelatedMs": 16.734051999999906,
+  "queryPlan": [
+    {
+      "QUERY PLAN": [
+        {
+          "Plan": {
+            "Node Type": "Sort",
+            "Parallel Aware": false,
+            "Async Capable": false,
+            "Startup Cost": 96.16,
+            "Total Cost": 96.26,
+            "Plan Rows": 40,
+            "Plan Width": 22,
+            "Actual Startup Time": 0.444,
+            "Actual Total Time": 0.446,
+            "Actual Rows": 40,
+            "Actual Loops": 1,
+            "Disabled": false,
+            "Sort Key": [
+              "version"
+            ],
+            "Sort Method": "quicksort",
+            "Sort Space Used": 26,
+            "Sort Space Type": "Memory",
+            "Shared Hit Blocks": 0,
+            "Shared Read Blocks": 0,
+            "Shared Dirtied Blocks": 0,
+            "Shared Written Blocks": 0,
+            "Local Hit Blocks": 82,
+            "Local Read Blocks": 0,
+            "Local Dirtied Blocks": 1,
+            "Local Written Blocks": 1,
+            "Temp Read Blocks": 0,
+            "Temp Written Blocks": 0,
+            "Plans": [
+              {
+                "Node Type": "Bitmap Heap Scan",
+                "Parent Relationship": "Outer",
+                "Parallel Aware": false,
+                "Async Capable": false,
+                "Relation Name": "proof_history",
+                "Alias": "proof_history",
+                "Startup Cost": 4.6,
+                "Total Cost": 95.1,
+                "Plan Rows": 40,
+                "Plan Width": 22,
+                "Actual Startup Time": 0.156,
+                "Actual Total Time": 0.399,
+                "Actual Rows": 40,
+                "Actual Loops": 1,
+                "Disabled": false,
+                "Recheck Cond": "(show = 'show-42'::text)",
+                "Rows Removed by Index Recheck": 0,
+                "Exact Heap Blocks": 40,
+                "Lossy Heap Blocks": 0,
+                "Shared Hit Blocks": 0,
+                "Shared Read Blocks": 0,
+                "Shared Dirtied Blocks": 0,
+                "Shared Written Blocks": 0,
+                "Local Hit Blocks": 82,
+                "Local Read Blocks": 0,
+                "Local Dirtied Blocks": 1,
+                "Local Written Blocks": 1,
+                "Temp Read Blocks": 0,
+                "Temp Written Blocks": 0,
+                "Plans": [
+                  {
+                    "Node Type": "Bitmap Index Scan",
+                    "Parent Relationship": "Outer",
+                    "Parallel Aware": false,
+                    "Async Capable": false,
+                    "Index Name": "proof_history_pkey",
+                    "Startup Cost": 0,
+                    "Total Cost": 4.59,
+                    "Plan Rows": 40,
+                    "Plan Width": 0,
+                    "Actual Startup Time": 0.018,
+                    "Actual Total Time": 0.018,
+                    "Actual Rows": 40,
+                    "Actual Loops": 1,
+                    "Disabled": false,
+                    "Index Cond": "(show = 'show-42'::text)",
+                    "Index Searches": 1,
+                    "Shared Hit Blocks": 0,
+                    "Shared Read Blocks": 0,
+                    "Shared Dirtied Blocks": 0,
+                    "Shared Written Blocks": 0,
+                    "Local Hit Blocks": 2,
+                    "Local Read Blocks": 0,
+                    "Local Dirtied Blocks": 0,
+                    "Local Written Blocks": 0,
+                    "Temp Read Blocks": 0,
+                    "Temp Written Blocks": 0
+                  }
+                ]
+              }
+            ]
+          },
+          "Planning": {
+            "Shared Hit Blocks": 37,
+            "Shared Read Blocks": 0,
+            "Shared Dirtied Blocks": 0,
+            "Shared Written Blocks": 0,
+            "Local Hit Blocks": 1,
+            "Local Read Blocks": 0,
+            "Local Dirtied Blocks": 0,
+            "Local Written Blocks": 0,
+            "Temp Read Blocks": 0,
+            "Temp Written Blocks": 0
+          },
+          "Planning Time": 1.025,
+          "Triggers": [],
+          "Execution Time": 0.473
+        }
+      ]
+    }
+  ],
+  "syntheticRows": 20000
+}

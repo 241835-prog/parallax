@@ -1,0 +1,62 @@
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> parallax-studio@1.0.0 test
+> node --test tests/*.test.cjs
+
+✔ coordinate 8 (3.231488ms)
+✔ coordinate 9 (0.288797ms)
+✔ roof ray overlap (0.697942ms)
+✔ east ray overlap (0.452989ms)
+✔ west unique (0.272964ms)
+✔ salt projection (0.206735ms)
+✔ wall memory (1.031466ms)
+✔ wall persistence (0.356888ms)
+✔ wall both (0.368525ms)
+✔ invalid wrap (0.77834ms)
+✔ invalid blocked (0.193386ms)
+✔ duplicate destination (0.293965ms)
+✔ exchange (0.078095ms)
+✔ vacated destination (0.1082ms)
+✔ too many moves (0.16889ms)
+✔ out of bounds (0.060951ms)
+✔ stall available (2.604937ms)
+✔ stall uses motor energy (0.353162ms)
+✔ stationary cannot stall (0.322527ms)
+✔ stall remains used (1.057023ms)
+✔ second stall denied (0.437697ms)
+✔ opening cue validates (0.828765ms)
+✔ duplicate home rejected (0.330359ms)
+✔ duplicate pixels rejected (0.219114ms)
+✔ unattainable cue remains well formed (0.334635ms)
+✔ haze invalid (0.132776ms)
+✔ opening seal cannot certify (3.775773ms)
+✔ caretaker seal under execution (1.425347ms)
+✔ caretaker no breach under stall (1.606194ms)
+✔ probability agreement (0.362866ms)
+✔ label permutations (0.475112ms)
+✔ role denied (2.350726ms)
+✔ open version increments (289.933235ms)
+✔ stale version (0.995352ms)
+✔ unknown payload (0.18268ms)
+✔ queue no beat charge (1.51458ms)
+✔ queue stationary loses guarantee (1.502031ms)
+✔ record advances once (0.775927ms)
+✔ both assessed certificates independent (921.879563ms)
+✔ altered certificate rejected (187.125317ms)
+✔ random small exact instances (624.324134ms)
+✔ front corner (3.718428ms)
+✔ far corner (0.284961ms)
+✔ one ray (0.33815ms)
+✔ initial view (1.191172ms)
+✔ authority (0.719484ms)
+✔ open (306.975414ms)
+✔ stationary beat (0.511927ms)
+✔ photometry (0.415194ms)
+ℹ tests 49
+ℹ suites 0
+ℹ pass 49
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3534.109909

@@ -1,7 +1,8 @@
 x-api: &api
   image: ${IMAGE:-parallax:local}
   build: .
-  environment:
+  environment: &api-env
+    RELEASE_ID: ${RELEASE_ID:-local}
     DATABASE_URL: postgres://stage:${DB_PASSWORD:?}@db:5432/stage
     REDIS_URL: redis://cache:6379
     JWT_SECRET: ${JWT_SECRET:?}
@@ -32,10 +33,34 @@ services:
       test: ["CMD-SHELL","pg_isready -U stage -d stage -h 127.0.0.1"]
       interval: 3s
       retries: 30
+  restore-db:
+    profiles: ["restore"]
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: stage
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?}
+      POSTGRES_DB: stage
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -U stage -d stage -h 127.0.0.1"]
+      interval: 3s
+      retries: 30
   cache:
     image: redis:7-alpine
-  east: *api
-  west: *api
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+  east:
+    <<: *api
+    environment:
+      <<: *api-env
+      INSTANCE_ID: east
+  west:
+    <<: *api
+    environment:
+      <<: *api-env
+      INSTANCE_ID: west
   edge:
     image: nginx:alpine
     ports: ["127.0.0.1:8080:80"]

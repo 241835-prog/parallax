@@ -1,83 +1,47 @@
-# PARALLAX | CS-301L
+# PARALLAX | The Fourth Shadow
+CS 301 L — original starter baseline preserved in the accompanying Git bundle. See WINDOWS-COMMANDS.md for GitHub-first commands. See evidence requirements and master-prompt trackers for actual verification.
 
-The examination paper defines the rules of the Shadow Studio. All performances, stage measurements and training examples are fictional. Preserve a baseline in your private repository.
+## Assessment stack (mandatory)
+The exam explicitly requires Docker Compose: two NestJS APIs, NGINX, PostgreSQL, Redis, Prometheus, Grafana. No paid external service required. A GitHub-hosted runner can build and exercise the stack without Docker Desktop on the student PC, but it is temporary, not a permanent public website. Use an authorized local engine or remote Linux Docker runner for live demonstration.
 
-## First launch
-
-Use Node.js 22.12 or later in the 22 series, or Node.js 24, with npm. In the directory containing package.json run
-
-    npm ci
-    npm run build
-    npm test
-    npm start
-
-Open http://127.0.0.1:3000/ in three independent browser profiles. Use the same show identifier on each desk. Choose 1 to 40 lowercase letters, digits or hyphens.
-
-| Account | Local password | Desk |
-|---|---|---|
-| director | director-local | Choreography |
-| operator | operator-local | Playback |
-| critic | critic-local | Publication |
-
-Use the single-process profile only on a private development machine. It stores the local studio in parallax.sqlite. The Postman collection in ops uses collection variables. Set password before signing in. Run Sign in after changing roles. Use a new show identifier for each rehearsal.
-
-## Premiere records
-
-In another terminal in the same directory, run
-
-    npm run smoke
-    node scripts/field.cjs data/premiere.json premiere
-    node scripts/replay.cjs exports/premiere.json 3
-    node scripts/replay.cjs exports/premiere.json
-
-The optional integer selects the version to reproduce. The field client uses all three accounts and writes the journal in exports. Change the last argument of the field command for a new premiere. Use npm run load for a local workload.
-
-For the Ferryman score stop the first server. Set SCORE to tide and DB_FILE to tide.sqlite before starting the service. In Bash use
-
-    SCORE=tide DB_FILE=tide.sqlite npm start
-
-In PowerShell use
-
-    $env:SCORE="tide"
-    $env:DB_FILE="tide.sqlite"
-    npm start
-
-In the second terminal set SCORE to tide as well, using export SCORE=tide in Bash or $env:SCORE="tide" in PowerShell. Run
-
-    node scripts/field.cjs data/encore.json encore
-    node scripts/replay.cjs exports/encore.json
-
-Use separate databases per score. Return to The Twins by clearing both settings in fresh terminals.
-
-## Repository guide
-
-- data/orbit.json and data/tide.json define the two scores. The premiere and encore files are command inputs.
-- data/studio.json holds synthetic lighting observations. Run node scripts/generate.cjs to regenerate the records. Run npm run train on a working copy to write data/model.json. Restart the service after a model change. Run npm run evaluate for evaluation.
-- src contains the domain logic, service and persistence layer. web holds the React client. scripts provides local tools. Run npm run check and npm run build after editing.
-
-## Network deployment in the lab
-
-Use Docker with Compose v2. In a fresh working copy run these commands.
-
+From project folder in PowerShell:
     node scripts/setup.cjs
-    docker build -t parallax:local .
-    docker compose up --no-build -d --wait
+    docker compose up -d --build --wait
     docker compose ps
 
-Setup generates an untracked .env file once. Use its role passwords for the network profile. The NGINX address is http://127.0.0.1:8080/. The two services use PostgreSQL and Redis. Open Grafana at http://127.0.0.1:3100/ using admin and GRAFANA_PASSWORD. Open the Parallax dashboard. Prometheus runs at http://127.0.0.1:9090/. PostgreSQL runs ops/schema.sql when its named volume is first created. Stop the stack with docker compose down to retain the database.
+Open http://localhost:8080. Obtain role passwords privately from .env. Grafana: http://localhost:3100 (admin, GRAFANA_PASSWORD); Prometheus: http://localhost:9090. Database and Redis have no exposed public ports. Setup once. Never commit credentials.
 
-Set BASE_URL to http://127.0.0.1:8080 using export BASE_URL=http://127.0.0.1:8080 in bash or $env:BASE_URL="http://127.0.0.1:8080" in PowerShell. Run network clients as follows.
+    $env:BASE_URL="http://127.0.0.1:8080"
+    node --env-file=.env scripts/integration.cjs
+    node --env-file=.env scripts/policy-run.cjs twins orbit 0
+    node --env-file=.env scripts/policy-run.cjs ferryman tide 1
+    node --env-file=.env scripts/field.cjs data/premiere.json supplied-twins
+    node --env-file=.env scripts/field.cjs data/encore.json supplied-ferryman
+    npm.cmd ci
+    npm.cmd run build
+    npm.cmd test
+    node scripts/replay.cjs exports/twins.json
+    node scripts/replay.cjs exports/twins.json 2
+    node scripts/certify.cjs data/orbit.json exports/orbit-policy.json
+    node scripts/verify.cjs data/orbit.json data/model.json exports/orbit-policy.json
 
-    node --env-file=.env scripts/rehearsal.cjs
-    node --env-file=.env scripts/field.cjs
-    node --env-file=.env scripts/load.cjs
+Use different IDs on reruns. Docker compose down retains data. Do NOT down -v assessed data. ops/verify-stack.sh runs actual integration, backup/restore, workload, outage and alert checking in an authorized Docker Bash environment.
 
-## Release environment
+## Optional UI-only profile, NOT the assessed PostgreSQL deployment
+    npm.cmd ci
+    npm.cmd run build
+    npm.cmd test
+    npm.cmd start
+Open http://localhost:3000. Director/director-local, operator/operator-local, critic/critic-local. This inherited SQL.js development profile cannot demonstrate PostgreSQL/Redis, distributed operation or assessed deployment.
 
-Retain .github when importing the repository. GitHub Actions uses GHCR on main. Use a private repository with package publishing permission. Configure the studio environment with approvals and an isolated trusted Linux runner labelled parallax with Docker Compose, curl and registry pull access. RELEASE_DIR points to a private directory outside the checkout with a separately generated .env. Set ENABLE_RELEASE to yes only on the intended repository. The script uses the parallax Compose project and the local ports above.
+## API
+POST /login {name,password}; Bearer token. GET /api/score, /api/show/:id?at=N, /analysis, /plan, /events. POST /api/show/:id/check?at=N {target,stall}. POST /api/show/:id {action,key,version,target? or stall? or score?/parent?}. POST /api/score/analyse and /concession {score}. GET /api/caretaker, /api/lighting, /api/lighting/predict. Director opens/queues/submits; operator records; critic publishes. Reuse same key only with identical accepted meaning. Postman collection and environment are in ops.
 
-Use an isolated lab environment. Exclude private credentials, access tokens, development databases and dependency folders from submissions.
-
-Run node scripts/gallery.cjs after building to print a catalogue of stage poses for the selected score.
-
-Use node scripts/rehearse.cjs data/premiere.json to project a sequence of targets across playback outcomes. With SCORE set to tide, use data/encore.json. The command writes JSON to standard output.
+## Files
+- src/stage.ts: validation, projections, simultaneous geometry, wall memory, adaptive minimax policy.
+- src/revision.ts: increasing-cost edit search over attainable cue masks with lexicographic tie break.
+- src/show.ts: phase machine; store.ts: PostgreSQL mapping, migrations, transactions, lock, durable journal, cache; main.ts: guard, routes, request tracing, worker plans.
+- scripts/verify.cjs: independent transition/scoring and policy optimum verifier. scripts/challenges.cjs: reproducible challenges. npm run train and npm run evaluate.
+- web: routed React Redux, version pin, role desks, clickable rays, previews, journal.
+- evidence/engineering.md: work record, board stories, decisions, definition of done; attach actual PR/board/commit links.
+- GitHub Actions: required checks, container scan, immutable registry image, staging and examination checks. The hosted jobs stop at completion. Optional self-hosted runner labelled parallax, private RELEASE_DIR containing .env and ENABLE_RELEASE=yes, deploys with ops/release.sh and rollback. Verify live release and rollback before claiming completion.

@@ -1,0 +1,13 @@
+groups:
+  - name: parallax
+    rules:
+      - alert: ReplicaRedundancyLost
+        expr: sum(up{job="parallax"}) < 2
+        for: 15s
+        labels: {severity: warning}
+        annotations: {summary: "Fewer than two API replicas reachable"}
+      - alert: DegradedReadLatency
+        expr: histogram_quantile(0.95, sum by (le) (rate(parallax_http_seconds_bucket{method="GET"}[1m]))) > 0.5
+        for: 30s
+        labels: {severity: warning}
+        annotations: {summary: "GET p95 exceeds 500ms"}
